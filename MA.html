@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Birthday Card</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:linear-gradient(to bottom right,#ffd6e0,#ff9eb5);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+    overflow:hidden;
+}
+
+.card{
+    width:90%;
+    max-width:520px;
+    background:white;
+    padding:30px;
+    border-radius:22px;
+    text-align:center;
+    box-shadow:0 12px 30px rgba(0,0,0,0.2);
+    position:relative;
+    z-index:2;
+}
+
+h1{
+    color:#ff4f81;
+}
+
+p{
+    color:#555;
+    font-size:18px;
+}
+
+.cake{
+    width:240px;
+    height:240px;
+    margin:30px auto;
+    position:relative;
+}
+
+.base{
+    position:absolute;
+    bottom:0;
+    width:240px;
+    height:110px;
+    background:#ffb347;
+    border-radius:18px;
+}
+
+.icing{
+    position:absolute;
+    bottom:95px;
+    width:240px;
+    height:35px;
+    background:white;
+    border-radius:18px;
+}
+
+.candle{
+    position:absolute;
+    bottom:130px;
+    width:16px;
+    height:65px;
+    border-radius:5px;
+    background:repeating-linear-gradient(
+        45deg,
+        #ff4f81,
+        #ff4f81 6px,
+        white 6px,
+        white 12px
+    );
+}
+
+.flame{
+    position:absolute;
+    top:-20px;
+    left:50%;
+    transform:translateX(-50%);
+    width:18px;
+    height:24px;
+    background:gold;
+    border-radius:50%;
+    box-shadow:0 0 15px orange;
+    animation:flicker 0.15s infinite alternate;
+}
+
+@keyframes flicker{
+    from{
+        transform:translateX(-50%) scale(1);
+    }
+    to{
+        transform:translateX(-50%) scale(1.1);
+    }
+}
+
+button{
+    border:none;
+    padding:12px 20px;
+    margin:8px;
+    border-radius:12px;
+    background:#ff4f81;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+}
+
+button:hover{
+    opacity:0.9;
+}
+
+.message{
+    display:none;
+    margin-top:20px;
+    color:#ff4f81;
+    font-size:24px;
+    font-weight:bold;
+}
+
+/* Blowup Animation */
+.explosion{
+    position:fixed;
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    animation:explode 1s ease-out forwards;
+    pointer-events:none;
+    z-index:1;
+}
+
+@keyframes explode{
+    0%{
+        opacity:1;
+        transform:translate(0,0) scale(1);
+    }
+    100%{
+        opacity:0;
+        transform:
+            translate(var(--x), var(--y))
+            scale(3);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+    <h1>🎂 Happy Birthday 🎉</h1>
+    <p>Click the button or blow into the microphone!</p>
+
+    <div class="cake">
+        <div class="base"></div>
+        <div class="icing"></div>
+
+        <div class="candle" style="left:40px;">
+            <div class="flame"></div>
+        </div>
+
+        <div class="candle" style="left:110px;">
+            <div class="flame"></div>
+        </div>
+
+        <div class="candle" style="left:180px;">
+            <div class="flame"></div>
+        </div>
+    </div>
+
+    <button id="micBtn">🎤 Blow Into Mic</button>
+    <button id="clickBtn">💨 Blow Candles</button>
+
+    <div class="message" id="message">
+        ✨ Boom! Candles Blown Out ✨
+    </div>
+
+</div>
+
+<script>
+
+const flames = document.querySelectorAll(".flame");
+const message = document.getElementById("message");
+
+function createExplosion() {
+
+    for(let i=0;i<120;i++){
+
+        const particle = document.createElement("div");
+        particle.className = "explosion";
+
+        const x = (Math.random() - 0.5) * 800 + "px";
+        const y = (Math.random() - 0.5) * 800 + "px";
+
+        particle.style.setProperty("--x", x);
+        particle.style.setProperty("--y", y);
+
+        particle.style.left = window.innerWidth / 2 + "px";
+        particle.style.top = window.innerHeight / 2 + "px";
+
+        particle.style.background = `hsl(${Math.random()*360},100%,60%)`;
+
+        document.body.appendChild(particle);
+
+        setTimeout(() => {
+            particle.remove();
+        }, 1000);
+    }
+}
+
+function blowCandles(){
+
+    flames.forEach(f=>{
+        f.style.display="none";
+    });
+
+    createExplosion();
+
+    message.style.display="block";
+}
+
+document.getElementById("clickBtn")
+.addEventListener("click", blowCandles);
+
+document.getElementById("micBtn")
+.addEventListener("click", async()=>{
+
+    try{
+
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+
+        const audioContext = new(window.AudioContext || window.webkitAudioContext)();
+
+        const microphone = audioContext.createMediaStreamSource(stream);
+
+        const analyser = audioContext.createAnalyser();
+
+        microphone.connect(analyser);
+
+        analyser.fftSize = 256;
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        function detectBlow(){
+
+            analyser.getByteFrequencyData(dataArray);
+
+            let volume = dataArray.reduce((a,b)=>a+b)/dataArray.length;
+
+            if(volume > 55){
+
+                blowCandles();
+
+                stream.getTracks().forEach(track=>track.stop());
+
+                return;
+            }
+
+            requestAnimationFrame(detectBlow);
+        }
+
+        detectBlow();
+
+    }catch(error){
+
+        alert("Microphone access denied or unavailable.");
+        console.error(error);
+    }
+});
+
+</script>
+
+</body>
+</html>
